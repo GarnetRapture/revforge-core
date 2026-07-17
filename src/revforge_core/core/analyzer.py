@@ -1,60 +1,78 @@
-import angr
-from typing import Dict, List, Any
+import capstone
+from typing import Dict, List, Set
+from revforge_core.core.mapper import MemoryMapper
 
 
-class BinaryAnalyzer:
+class DisasmNode:
     """
-    Core binary analysis engine leveraging angr for Control Flow Graph (CFG) extraction.
+    Represents a single disassembled instruction.
+    """
+    def __init__(self, address: int, mnemonic: str, op_str: str, bytes_hex: str):
+        self.address = address
+        self.mnemonic = mnemonic
+        self.op_str = op_str
+        self.bytes_hex = bytes_hex
+        self.xrefs_to: Set[int] = set()
+        self.xrefs_from: Set[int] = set()
+
+
+class FastAnalyzer:
+    """
+    High-performance disassembler and XREF generator using Capstone.
     """
 
-    def __init__(self, filepath: str):
-        """
-        Initializes the binary analyzer with the given file path.
-        """
-        self.filepath = filepath
-        self.project = angr.Project(filepath, auto_load_libs=False)
-        self.cfg = None
+    def __init__(self, mapper: MemoryMapper):
+        self.mapper = mapper
+        self.instructions: Dict[int, DisasmNode] = {}
+        self.functions: Set[int] = set()
+        
+        info = self.mapper.get_binary_info()
+        arch = capstone.CS_ARCH_X86
+        mode = capstone.CS_MODE_64 if "AMD64" in info.get("Architecture", "") else capstone.CS_MODE_32
+        
+        self.md = capstone.Cs(arch, mode)
+        self.md.detail = True
 
     def analyze(self) -> None:
         """
-        Generates the Control Flow Graph (CFGFast) for the loaded binary.
+        Disassembles executable sections and builds the XREF graph.
         """
-        self.cfg = self.project.analyses.CFGFast()
-
-    def get_functions(self) -> Dict[int, Any]:
-        """
-        Retrieves a dictionary of identified functions from the generated CFG.
-        """
-        if self.cfg is None:
-            return {}
-        return self.project.kb.functions
-
-    def get_function_disassembly(self, func_addr: int) -> str:
-        """
-        Returns the raw disassembly block string for a specific function address.
-        """
-        if self.cfg is None:
-            return ""
+        sections = self.mapper.get_sections()
+        exec_sections = {name: data for name, data in sections.items() if name in [".text", ".code"]}
         
-        try:
-            func = self.project.kb.functions[func_addr]
-            blocks = []
-            for block in sorted(func.blocks, key=lambda b: b.addr):
-                try:
-                    capstone_block = block.capstone
-                    blocks.append(str(capstone_block))
-                except Exception:
-                    continue
-            return "\n".join(blocks)
-        except KeyError:
-            return ""
+        if not exec_sections:
+            if ".text" not in sections:
+                return
 
-    def get_binary_info(self) -> Dict[str, str]:
+        for sec_name, (vaddr, size) in exec_sections.items():
+            code_bytes = self.mapper.read_memory(vaddr, size)
+            if not code_bytes:
+                continue
+                
+            self._disassemble_block(code_bytes, vaddr)
+
+    def _disassemble_block(self, code: bytes, base_addr: int) -> None:
         """
-        Retrieves basic architectural metadata of the loaded binary.
+        Performs linear sweep disassembly.
         """
-        return {
-            "Architecture": self.project.arch.name,
-            "Bitness": str(self.project.arch.bits),
-            "Entry Point": hex(self.project.entry)
-        }
+        for i in self.md.disasm(code, base_addr):
+            node = DisasmNode(i.address, i.mnemonic, i.op_str, i.bytes.hex())
+            self.instructions[i.address] = node
+            
+            if capstone.CS_GRP_JUMP in i.groups or capstone.CS_GRP_CALL in i.groups:
+                if i.operands:
+                    op = i.operands[0]
+                    if op.type == capstone.x86.X86_OP_IMM:
+                        target = op.imm
+                        node.xrefs_to.add(target)
+                        if capstone.CS_GRP_CALL in i.groups:
+                            self.functions.add(target)
+
+    def build_xrefs(self) -> None:
+        """
+        Populates reverse XREFs based on forward jumps/calls.
+        """
+        for addr, node in self.instructions.items():
+            for target in node.xrefs_to:
+                if target in self.instructions:
+                    self.instructions[target].xrefs_from.add(addr)

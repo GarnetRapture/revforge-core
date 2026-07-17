@@ -2,33 +2,40 @@ import typer
 import sys
 from typing import Optional
 
-from revforge_core.core.analyzer import BinaryAnalyzer
+from revforge_core.core.mapper import MemoryMapper
+from revforge_core.core.analyzer import FastAnalyzer
+from revforge_core.core.extractor import StringExtractor
 from revforge_core.viz.tui_app import RevForgeTUI
 
-app = typer.Typer(help="RevForge Core - Enterprise Reverse Engineering Analyzer")
+app = typer.Typer(help="RevForge Core - Enterprise Reverse Engineering Analyzer (V4)")
 
 
 @app.command()
 def analyze(
     filepath: str = typer.Argument(..., help="Path to the binary file to analyze"),
-    output: Optional[str] = typer.Option(None, "--out", "-o", help="Output directory for reports")
 ) -> None:
     """
-    Performs headless static analysis on the specified binary and prints basic info.
+    Performs fast headless static analysis on the specified binary.
     """
-    typer.echo(f"[revforge] Starting headless analysis on: {filepath}")
+    typer.echo(f"[revforge] Starting fast headless analysis on: {filepath}")
     
     try:
-        analyzer = BinaryAnalyzer(filepath)
-        analyzer.analyze()
+        mapper = MemoryMapper(filepath)
+        analyzer = FastAnalyzer(mapper)
+        extractor = StringExtractor(mapper)
         
-        info = analyzer.get_binary_info()
-        typer.echo("\n--- Analysis Report ---")
+        analyzer.analyze()
+        analyzer.build_xrefs()
+        extractor.extract()
+        
+        info = mapper.get_binary_info()
+        typer.echo("\n--- Binary Info ---")
         for k, v in info.items():
             typer.echo(f"{k}: {v}")
             
-        funcs = analyzer.get_functions()
-        typer.echo(f"\nDiscovered {len(funcs)} functions.")
+        typer.echo(f"\nDisassembled {len(analyzer.instructions)} instructions.")
+        typer.echo(f"Discovered {len(analyzer.functions)} function entry points.")
+        typer.echo(f"Extracted {len(extractor.strings)} strings.")
         
     except Exception as e:
         typer.echo(f"[revforge] Analysis failed: {str(e)}", err=True)
@@ -40,7 +47,7 @@ def tui(
     filepath: str = typer.Argument(..., help="Path to the binary file to open in TUI")
 ) -> None:
     """
-    Launches the interactive Terminal User Interface (TUI) for binary analysis.
+    Launches the enterprise interactive Terminal User Interface (TUI).
     """
     try:
         tui_app = RevForgeTUI(filepath)
