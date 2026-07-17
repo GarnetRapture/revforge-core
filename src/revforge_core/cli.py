@@ -1,6 +1,5 @@
 import typer
 import sys
-from typing import Optional
 
 from revforge_core.core.mapper import MemoryMapper
 from revforge_core.core.analyzer import FastAnalyzer

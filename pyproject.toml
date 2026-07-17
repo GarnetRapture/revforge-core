@@ -1,17 +1,37 @@
 [project]
 name = "revforge-core"
 version = "0.1.0"
-description = "Add your description here"
+description = "AI-Ready Universal Reverse Engineering Platform"
 readme = "README.md"
 authors = [
-    { name = "GarnetRapture", email = "taeyeon9_3@naver.com" }
+    { name = "GarnetRapture", email = "garnet@everlib.pro" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "typer>=0.12.0",
+    "lief>=0.14.1",
+    "capstone>=5.0.1",
+    "textual>=0.80.0",
+    "pydantic>=2.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+]
 
 [project.scripts]
 revforge = "revforge_core.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.11.26,<0.12.0"]
-build-backend = "uv_build"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

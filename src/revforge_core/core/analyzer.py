@@ -1,5 +1,5 @@
 import capstone
-from typing import Dict, List, Set
+from typing import Dict, Set
 from revforge_core.core.mapper import MemoryMapper
 
 

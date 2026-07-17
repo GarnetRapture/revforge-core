@@ -1,5 +1,5 @@
 import string
-from typing import Dict, List
+from typing import Dict
 from revforge_core.core.mapper import MemoryMapper
 
 
