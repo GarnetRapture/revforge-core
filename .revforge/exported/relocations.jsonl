@@ -1,2 +1,0 @@
-{"id":"reloc:artifact:184103673460cd520230e4e4cf7513bbcb4d5a8258d85e20d1c459c837d6ee02:0x4000:0","artifact_id":"artifact:184103673460cd520230e4e4cf7513bbcb4d5a8258d85e20d1c459c837d6ee02","va":5368725504,"rva":16384,"reloc_type":"GENERIC","target_symbol":null,"addend":0}
-{"id":"reloc:artifact:184103673460cd520230e4e4cf7513bbcb4d5a8258d85e20d1c459c837d6ee02:0x5000:1","artifact_id":"artifact:184103673460cd520230e4e4cf7513bbcb4d5a8258d85e20d1c459c837d6ee02","va":5368729600,"rva":20480,"reloc_type":"GENERIC","target_symbol":null,"addend":0}
