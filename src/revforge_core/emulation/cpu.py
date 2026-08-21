@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import struct
-from typing import Dict, Optional, Set
+from typing import Dict, Set
 
 
 class VirtualCPU:

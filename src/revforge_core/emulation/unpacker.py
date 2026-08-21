@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
 
 from revforge_core.emulation.cpu import VirtualCPU
 from revforge_core.emulation.emulator import MiniEmulator

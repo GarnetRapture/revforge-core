@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional, Union
+from typing import Optional, Union
 
 from revforge_core.decompiler.engine import DecompilerEngine
 from revforge_core.ir.models import FunctionIR
-from revforge_core.sdk.functions import FunctionDescriptor, get_function
+from revforge_core.sdk.functions import FunctionDescriptor
 from revforge_core.sdk.session import AnalysisSession
 
 

@@ -23,11 +23,28 @@ RevForge Core is a high-precision, multi-architecture reverse engineering framew
   - Code references (`CALL`, `JUMP`), Data references (`DATA_READ`, `DATA_WRITE`), String references (`STRING_REF`), Import/Export references (`IMPORT_REF`, `EXPORT_REF`).
   - Bidirectional xref indexing (`xrefs_to`, `xrefs_from`).
   - ARM64 ADRP+LDR/ADD register tracking and x86_64 RIP-relative translation.
+- **Native Microcode SSA & C Pseudocode Decompiler**:
+  - Instruction-to-Microcode IR translation, Static Single Assignment (SSA) form with Phi-node insertion.
+  - SSA optimization passes: Constant Propagation, Constant Folding, Copy Propagation, and Dead Code Elimination (DCE).
+  - High-level control flow structuring (if-else, while loops, sequential blocks) and clean C pseudocode generation.
+- **Cryptographic Primitive Detection & Auto-Decryption**:
+  - Scanning for standard crypto constants (AES S-Box, SHA-256 K, MD5 T, TEA Delta, CRC32).
+  - Automated single-byte and multi-byte repeating XOR brute-force with Known Plaintext Attack (KPA) and ASCII scoring.
+  - Built-in RC4, ROR/ROL bit-rotation stream decryptors.
+- **Dynamic Emulation & OEP Unpacking Engine**:
+  - Virtual 64-bit/32-bit CPU emulator with register files, stack, and page memory.
+  - Instruction-level interpreter executing x86/x64 decryption loops.
+  - W^X violation monitoring (Write-then-Execute detection) and Tail-Jump Original Entry Point (OEP) discovery.
+- **Control Flow Deobfuscation**:
+  - Control Flow Flattening (CFF) dispatcher identification, state-variable transition mapping, and direct CFG edge restoration.
+  - Opaque predicate invariant simplification and dead bogus branch pruning.
+  - Instruction substitution normalization.
 - **Dual Persistence Workspace**:
   - High-performance SQLite database (`analysis.sqlite3`) for fast indexing and relational queries.
   - Chunked JSONL stream exports for streaming AI agent ingestion and big data analysis.
 - **High-Level Scripting SDK (`revforge_core.sdk`)**:
-  - High-level reversing SDK API: `open_database`, `Functions()`, `Segments()`, `Strings()`, `Names()`, `get_byte()`, `get_dword()`, `FlowChart()`, `XrefsTo()`, `XrefsFrom()`.
+  - High-level reversing SDK API: `open_database`, `Functions()`, `Segments()`, `Strings()`, `Names()`, `get_byte()`, `get_dword()`, `FlowChart()`, `XrefsTo()`, `XrefsFrom()`, `decompile()`.
+
 - **Query & Graph Engine**:
   - Domain-specific selector queries (`functions referencing string contains "key"`, `calls import "CreateFile"`).
   - Directed entity graph with shortest path BFS search.
@@ -101,7 +118,26 @@ uv run revforge export .revforge/workspace_name --format jsonl --out exported_di
 uv run revforge export .revforge/workspace_name --format html --out report.html
 ```
 
-### 8. Interactive Terminal UI (TUI)
+### 8. Native C Pseudocode Decompilation
+```powershell
+# Decompile function at entry address
+uv run revforge decompile .revforge/workspace_name --address 0x140001000
+
+# Decompile function by symbol name
+uv run revforge decompile .revforge/workspace_name --name main
+```
+
+### 9. Cryptographic Primitive & Stream Decryption Scan
+```powershell
+uv run revforge decrypt target_binary.exe
+```
+
+### 10. Dynamic Unpacking & OEP Discovery
+```powershell
+uv run revforge unpack packed_sample.exe --out unpacked_dump.bin
+```
+
+### 11. Interactive Terminal UI (TUI)
 ```powershell
 uv run revforge tui .revforge/workspace_name
 ```
@@ -123,14 +159,23 @@ from revforge_core.sdk import (
     FlowChart,
     Strings,
     XrefsTo,
+    decompile,
 )
 
 # Open and analyze binary database
 session = open_database("tests/fixtures/pe_x86_64/sample.exe")
 
+# Decompile function at entry point
+for ea in Functions():
+    c_source = decompile(ea)
+    print(f"=== Decompiled Function at 0x{ea:X} ===")
+    print(c_source)
+    break
+
 # Iterate all recovered functions
 for ea in Functions():
     name = get_function_name(ea)
+
     fn = get_function(ea)
     print(f"[Function] 0x{ea:X}: {name} (size: {fn.size_bytes} bytes)")
     

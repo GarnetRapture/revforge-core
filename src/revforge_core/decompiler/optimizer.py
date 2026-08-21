@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Dict, List, Set
 
 from revforge_core.decompiler.microcode import (
-    MicroBlock,
     MicroFunction,
     MicroInsn,
     MicroOp,

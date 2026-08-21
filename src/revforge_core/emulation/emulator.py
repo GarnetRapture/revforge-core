@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Tuple
+from typing import Optional
 import capstone
 
 from revforge_core.emulation.cpu import VirtualCPU
@@ -56,17 +56,12 @@ class MiniEmulator:
         if mnemonic == "nop":
             return True
 
-        if mnemonic == "mov":
+        if mnemonic in ("mov", "movabs", "movzx", "movsx"):
             if len(ops) == 2:
                 val = self._eval_operand(ops[1])
                 self._write_operand(ops[0], val)
             return True
 
-        if mnemonic in ("movzx", "movsx"):
-            if len(ops) == 2:
-                val = self._eval_operand(ops[1])
-                self._write_operand(ops[0], val)
-            return True
 
         if mnemonic == "lea":
             if len(ops) == 2:

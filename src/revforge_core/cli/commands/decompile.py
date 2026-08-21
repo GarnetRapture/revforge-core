@@ -43,7 +43,7 @@ def decompile_command(
             target_func = next(iter(ws.run.functions.values()))
 
         if not target_func:
-            formatter.print_error(f"Function not found matching target criteria.")
+            formatter.print_error("Function not found matching target criteria.")
             raise typer.Exit(1)
 
         engine = DecompilerEngine()

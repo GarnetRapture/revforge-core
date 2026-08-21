@@ -1,11 +1,90 @@
-# Python-generated files
+# Byte-compiled / optimized / DLL files
 __pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-/samples
+*.py[cod]
+*$py.class
+*.so
+*.dylib
+*.dll
 
-# Virtual environments
-.venv
+# C extensions & Native builds
+*.o
+*.obj
+*.a
+*.lib
+
+# Distribution / packaging / Standalone builds
+bin/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+*.spec
+
+# PyInstaller
+*.manifest
+
+# RevForge Workspaces & Analysis databases
+.revforge/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.jsonl
+
+# Virtual Environments
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Testing & Linting
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# IDEs and Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# OS Specific
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Samples & Scratch files
+/samples/
+scratch/
+artifacts/
+

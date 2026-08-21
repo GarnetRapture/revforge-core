@@ -21,10 +21,11 @@ from revforge_core.cli.commands.verify import verify_command
 from revforge_core.cli.commands.xrefs import xrefs_command
 
 app = typer.Typer(
-    name="revforge",
-    help="RevForge Core - AI-Ready Universal Reverse Engineering Platform",
+    name="rfc",
+    help="RFC (RevForge Core) - AI-Ready Universal Reverse Engineering Platform",
     no_args_is_help=True,
 )
+
 
 # Register subcommands
 app.command(name="scan")(scan_command)

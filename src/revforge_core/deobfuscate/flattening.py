@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from revforge_core.ir.models import BasicBlockIR, BranchType, FunctionIR, InstructionIR
 
@@ -88,14 +88,16 @@ class ControlFlowDeflattener:
                 if succ in in_degrees:
                     in_degrees[succ] += 1
 
-        # The dispatcher typically has the highest in-degree (> 2)
-        sorted_candidates = sorted(in_degrees.items(), key=lambda x: x[1], reverse=True)
-        if sorted_candidates and sorted_candidates[0][1] >= 2:
-            candidate_id = sorted_candidates[0][0]
-            # Dispatcher should not be a leaf block
-            if self.blocks[candidate_id].successor_ids:
-                return candidate_id
+        # The dispatcher typically has branching successors (>= 2) and highest in-degree (>= 1)
+        candidates = [
+            (b_id, deg) for b_id, deg in in_degrees.items()
+            if len(self.blocks[b_id].successor_ids) >= 2 and deg >= 1
+        ]
+        if candidates:
+            candidates.sort(key=lambda x: x[1], reverse=True)
+            return candidates[0][0]
         return None
+
 
     def _build_state_to_block_map(self, dispatcher_id: str) -> Dict[int, str]:
         """Map state constant values to target handler blocks."""
@@ -104,7 +106,18 @@ class ControlFlowDeflattener:
         if not disp_block:
             return mapping
 
-        # Trace successor blocks of dispatcher for cmp <state>, <constant>
+        # 1. Trace dispatcher's own cmp instructions
+        for insn_id in disp_block.instruction_ids:
+            insn = self.instructions.get(insn_id)
+            if insn and insn.mnemonic.lower() == "cmp":
+                m = re.search(r"(?:0x[0-9a-fA-F]+|\d+)", insn.op_str)
+                if m and disp_block.successor_ids:
+                    val = int(m.group(0), 0)
+                    # The matched branch is the second successor if multiple, else first
+                    target_id = disp_block.successor_ids[1] if len(disp_block.successor_ids) > 1 else disp_block.successor_ids[0]
+                    mapping[val] = target_id
+
+        # 2. Trace successor blocks of dispatcher for cmp <state>, <constant>
         for succ_id in disp_block.successor_ids:
             succ_block = self.blocks.get(succ_id)
             if not succ_block:
@@ -120,8 +133,8 @@ class ControlFlowDeflattener:
                     m = re.search(r"(?:0x[0-9a-fA-F]+|\d+)", insn.op_str)
                     if m:
                         val = int(m.group(0), 0)
-                        # The block executing if condition matches
                         mapping[val] = succ_id
+
 
         # Also fallback: if block itself starts with state check
         for b_id, block in self.blocks.items():

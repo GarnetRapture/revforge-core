@@ -1,0 +1,109 @@
+name: Multi-Platform Build & Release Pipeline
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run Test Suite (${{ matrix.os }} - Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.14"]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Setup Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+
+      - name: Install Dependencies
+        run: uv sync --all-extras --dev
+
+      - name: Run Ruff Lint Checks
+        run: uv run ruff check .
+
+      - name: Run Pytest Test Suite
+        run: uv run python -m pytest -v
+
+  build-binaries:
+    name: Build Standalone Executable (${{ matrix.target-name }})
+    needs: [test]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Windows 10 / 11 (x86_64)
+          - os: windows-latest
+            target-name: windows-x86_64
+            artifact-name: rfc-windows-x86_64.exe
+
+          # Linux (x86_64)
+          - os: ubuntu-latest
+            target-name: linux-x86_64
+            artifact-name: rfc-linux-x86_64
+
+          # Linux (ARM64 / aarch64)
+          - os: ubuntu-24.04-arm
+            target-name: linux-arm64
+            artifact-name: rfc-linux-arm64
+
+          # macOS (Apple Silicon ARM64)
+          - os: macos-latest
+            target-name: macos-arm64
+            artifact-name: rfc-macos-arm64
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Setup Python
+        run: uv python install 3.14
+
+
+      - name: Install Dependencies & PyInstaller
+        run: |
+          uv sync --all-extras
+          uv pip install pyinstaller
+
+      - name: Compile Standalone Binary
+        run: uv run python scripts/build_standalone.py
+
+      - name: Test Compiled Binary
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            ./dist/rfc-*.exe --help
+          else
+            chmod +x ./dist/rfc-*
+            ./dist/rfc-* --help
+          fi
+
+      - name: Upload Binary Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rfc-${{ matrix.target-name }}
+          path: dist/rfc-*
+          if-no-files-found: error

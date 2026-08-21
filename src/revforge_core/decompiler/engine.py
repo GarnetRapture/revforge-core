@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Dict
 
 from revforge_core.decompiler.c_emitter import CPseudocodeEmitter
-from revforge_core.decompiler.microcode import MicroFunction
 from revforge_core.decompiler.optimizer import SSAOptimizer
 from revforge_core.decompiler.ssa import SSAEngine
 from revforge_core.decompiler.structurer import ControlFlowStructurer

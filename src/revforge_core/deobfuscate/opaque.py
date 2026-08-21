@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Set, Tuple
+from typing import Dict, Set, Tuple
 
 from revforge_core.ir.models import BasicBlockIR, BranchType, InstructionIR
 

@@ -23,7 +23,9 @@ dev = [
 ]
 
 [project.scripts]
+rfc = "revforge_core.cli:main"
 revforge = "revforge_core.cli:main"
+
 
 [build-system]
 requires = ["hatchling"]

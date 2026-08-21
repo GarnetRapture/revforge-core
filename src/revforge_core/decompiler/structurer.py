@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
+from typing import List, Optional, Set
 
-from revforge_core.decompiler.microcode import MicroBlock, MicroFunction, MicroInsn, MicroOp
+from revforge_core.decompiler.microcode import MicroFunction, MicroInsn, MicroOp
 
 
 class ASTNode:

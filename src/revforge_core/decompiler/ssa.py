@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Dict, List, Set
+from typing import Dict, List, Optional, Set
+
 
 from revforge_core.decompiler.microcode import (
-    MicroBlock,
     MicroFunction,
     MicroInsn,
     MicroOp,

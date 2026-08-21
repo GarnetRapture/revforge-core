@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import re
-from typing import Dict, List, Optional, Set
+from typing import Dict, List
 
 from revforge_core.decompiler.microcode import (
     MicroBlock,

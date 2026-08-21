@@ -82,7 +82,38 @@ class AutoDecryptor:
         )
 
     @classmethod
+    def decrypt_rolling_xor(cls, data: bytes, init_key: int, delta: int = 1) -> bytes:
+        """Decrypt data encrypted with Rolling / Incremental XOR key."""
+        out = bytearray(len(data))
+        curr_key = init_key & 0xFF
+        for idx, b in enumerate(data):
+            out[idx] = b ^ curr_key
+            curr_key = (curr_key + delta) & 0xFF
+        return bytes(out)
+
+    @classmethod
+    def decrypt_index_xor(cls, data: bytes, key: int) -> bytes:
+        """Decrypt data encrypted with Index-dependent XOR: out[i] = in[i] ^ key ^ (i & 0xFF)."""
+        out = bytearray(len(data))
+        k = key & 0xFF
+        for idx, b in enumerate(data):
+            out[idx] = b ^ k ^ (idx & 0xFF)
+        return bytes(out)
+
+    @classmethod
+    def decrypt_chained_xor(cls, data: bytes, key: int, iv: int = 0) -> bytes:
+        """Decrypt data encrypted with Chained CBC-style XOR: out[i] = in[i] ^ key ^ in[i-1]."""
+        out = bytearray(len(data))
+        prev = iv & 0xFF
+        k = key & 0xFF
+        for idx, b in enumerate(data):
+            out[idx] = b ^ k ^ prev
+            prev = b
+        return bytes(out)
+
+    @classmethod
     def decrypt_rc4(cls, data: bytes, key: bytes) -> bytes:
+
         """Decrypt data using RC4 (Rivest Cipher 4) stream cipher."""
         # Key-scheduling algorithm (KSA)
         s = list(range(256))
@@ -141,7 +172,53 @@ class AutoDecryptor:
         # 1. Single byte XOR
         candidates.extend(cls.decrypt_single_byte_xor(data))
 
-        # 2. ROR / ROL rotations
+        # 2. Rolling / Incremental XOR
+        for init_k in range(256):
+            for delta in (1, 2, 3, 5, 7, 0x11, 0x55):
+                r_dec = cls.decrypt_rolling_xor(data, init_k, delta)
+                score, pat = cls._score_payload(r_dec)
+                if score > 0.45:
+                    candidates.append(
+                        DecryptionResult(
+                            algorithm=f"rolling_xor_k{init_k}_d{delta}",
+                            key=bytes([init_k, delta]),
+                            decrypted_data=r_dec,
+                            score=score,
+                            matched_pattern=pat,
+                        )
+                    )
+
+        # 3. Index-dependent XOR
+        for k in range(256):
+            idx_dec = cls.decrypt_index_xor(data, k)
+            score, pat = cls._score_payload(idx_dec)
+            if score > 0.45:
+                candidates.append(
+                    DecryptionResult(
+                        algorithm=f"index_xor_k{k}",
+                        key=bytes([k]),
+                        decrypted_data=idx_dec,
+                        score=score,
+                        matched_pattern=pat,
+                    )
+                )
+
+        # 4. Chained CBC-style XOR
+        for k in range(256):
+            c_dec = cls.decrypt_chained_xor(data, k)
+            score, pat = cls._score_payload(c_dec)
+            if score > 0.45:
+                candidates.append(
+                    DecryptionResult(
+                        algorithm=f"chained_xor_k{k}",
+                        key=bytes([k]),
+                        decrypted_data=c_dec,
+                        score=score,
+                        matched_pattern=pat,
+                    )
+                )
+
+        # 5. ROR / ROL rotations
         for shift in range(1, 8):
             ror_dec = cls.decrypt_ror(data, shift)
             score, pat = cls._score_payload(ror_dec)
@@ -156,7 +233,8 @@ class AutoDecryptor:
                     )
                 )
 
-        # 3. Known header KPA
+        # 6. Known header KPA
+
         for sig, name in cls.KNOWN_HEADER_SIGNATURES:
             res = cls.decrypt_multibyte_xor_kpa(data, sig)
             if res and res.score > 0.5:

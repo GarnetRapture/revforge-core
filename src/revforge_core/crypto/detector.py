@@ -12,6 +12,10 @@ from typing import List
 class CryptoKind(str, Enum):
     AES_SBOX = "aes_sbox"
     AES_INV_SBOX = "aes_inv_sbox"
+    AES_TTABLE = "aes_ttable"
+    AES_RCON = "aes_rcon"
+    AES_NI_INSN = "aes_ni_instruction"
+    CHACHA20_SIG = "chacha20_constants"
     SHA256_CONSTANTS = "sha256_constants"
     MD5_CONSTANTS = "md5_constants"
     TEA_DELTA = "tea_delta"
@@ -41,6 +45,21 @@ _AES_INV_SBOX_PREFIX = bytes([
     0xbf, 0x40, 0xa3, 0x9e, 0x81, 0xf3, 0xd7, 0xfb,
 ])
 
+# AES T0 Table (1024 bytes) prefix
+_AES_T0_PREFIX = struct.pack(
+    "<IIII",
+    0xC66363A5, 0xF87C7C84, 0xEE777799, 0xF67B7B8D
+)
+
+# AES RCON Table prefix
+_AES_RCON_PREFIX = bytes([
+    0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1B, 0x36
+])
+
+# ChaCha20 / Salsa20 constant "expand 32-byte k"
+_CHACHA20_TAU = b"expand 32-byte k"
+_CHACHA20_SIGMA = b"expand 16-byte k"
+
 _SHA256_K_PREFIX = struct.pack(
     "<IIII",
     0x428A2F98, 0x71374491, 0xB5C0FBCF, 0xE9B5DBA5
@@ -57,6 +76,17 @@ _CRC32_POLY_BE = struct.pack(">I", 0xEDB88320)
 _TEA_DELTA_LE = struct.pack("<I", 0x9E3779B9)
 _TEA_DELTA_BE = struct.pack(">I", 0x9E3779B9)
 _TEA_INV_DELTA_LE = struct.pack("<I", 0x61C88647)
+
+# AES-NI Opcodes (x86_64 hardware acceleration)
+_AESNI_OPCODES = [
+    (b"\x66\x0f\x38\xdc", "AESENC (AES Encrypt Round)"),
+    (b"\x66\x0f\x38\xdd", "AESENCLAST (AES Encrypt Last Round)"),
+    (b"\x66\x0f\x38\xde", "AESDEC (AES Decrypt Round)"),
+    (b"\x66\x0f\x38\xdf", "AESDECLAST (AES Decrypt Last Round)"),
+    (b"\x66\x0f\x38\xdb", "AESIMC (AES Inverse Mix Columns)"),
+    (b"\x66\x0f\x3a\xdf", "AESKEYGENASSIST (AES Key Generation Assist)"),
+]
+
 
 
 class CryptoDetector:
@@ -112,6 +142,81 @@ class CryptoDetector:
                 )
             )
             idx = pos + 1
+
+        # 3. AES T0 Table (Lookup optimization)
+        idx = 0
+        while True:
+            pos = data.find(_AES_T0_PREFIX, idx)
+            if pos == -1:
+                break
+            findings.append(
+                CryptoFinding(
+                    kind=CryptoKind.AES_TTABLE,
+                    name="AES T-Table (T0)",
+                    offset=pos,
+                    size=1024,
+                    confidence=0.99,
+                    description="Fast AES 32-bit transformation lookup table (T0)",
+                )
+            )
+            idx = pos + 1
+
+        # 4. AES RCON Table
+        idx = 0
+        while True:
+            pos = data.find(_AES_RCON_PREFIX, idx)
+            if pos == -1:
+                break
+            findings.append(
+                CryptoFinding(
+                    kind=CryptoKind.AES_RCON,
+                    name="AES RCON Table",
+                    offset=pos,
+                    size=10,
+                    confidence=0.95,
+                    description="AES Round Constants (RCON) for Key Schedule",
+                )
+            )
+            idx = pos + 1
+
+        # 5. ChaCha20 / Salsa20 Constants
+        for sig, desc in [(_CHACHA20_TAU, "ChaCha20 'expand 32-byte k'"), (_CHACHA20_SIGMA, "ChaCha20 'expand 16-byte k'")]:
+            idx = 0
+            while True:
+                pos = data.find(sig, idx)
+                if pos == -1:
+                    break
+                findings.append(
+                    CryptoFinding(
+                        kind=CryptoKind.CHACHA20_SIG,
+                        name="ChaCha20 Constants",
+                        offset=pos,
+                        size=len(sig),
+                        confidence=0.99,
+                        description=desc,
+                    )
+                )
+                idx = pos + 1
+
+        # 6. Hardware AES-NI Instruction Opcodes
+        for opcode_bytes, desc in _AESNI_OPCODES:
+            idx = 0
+            while True:
+                pos = data.find(opcode_bytes, idx)
+                if pos == -1:
+                    break
+                findings.append(
+                    CryptoFinding(
+                        kind=CryptoKind.AES_NI_INSN,
+                        name="AES-NI Instruction",
+                        offset=pos,
+                        size=len(opcode_bytes),
+                        confidence=0.90,
+                        description=f"x86 Hardware Accelerated {desc}",
+                    )
+                )
+                idx = pos + 1
+
 
         # 3. SHA-256 Round Constants
         idx = 0
