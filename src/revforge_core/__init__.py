@@ -1,2 +1,3 @@
-def main() -> None:
-    print("Hello from revforge-core!")
+"""RevForge Core - AI-Ready Universal Reverse Engineering Platform."""
+
+

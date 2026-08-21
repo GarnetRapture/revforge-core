@@ -1,0 +1,3 @@
+RevForge fixture: this file intentionally carries no executable format.
+It exists so that identification reports an unsupported format rather than
+guessing an architecture.

@@ -1,7 +1,12 @@
-import subprocess
+from typer.testing import CliRunner
+from revforge_core.cli.app import app
+
+runner = CliRunner()
+
 
 def test_cli_help():
     """Ensure the CLI basic --help works without errors."""
-    result = subprocess.run(["uv", "run", "revforge", "--help"], capture_output=True, text=True)
-    assert result.returncode == 0
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
     assert "RevForge" in result.stdout
+

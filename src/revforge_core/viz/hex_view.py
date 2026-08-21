@@ -1,49 +1,60 @@
+"""Hex viewer component for Textual TUI."""
+
+from __future__ import annotations
+
+from pathlib import Path
 from textual.widgets import Static
-from revforge_core.core.mapper import MemoryMapper
+
+from revforge_core.core.workspace import Workspace
 
 
 class HexView(Static):
-    """
-    Virtual scrolling hex viewer component.
-    """
-    
-    def __init__(self, mapper: MemoryMapper, **kwargs):
+    """Formats raw binary data into classic IDA/hex-editor styled view."""
+
+    def __init__(self, workspace: Workspace, **kwargs):
         super().__init__(**kwargs)
-        self.mapper = mapper
-        
+        self.workspace = workspace
+        self.raw_data: bytes = b""
+        self._load_data()
+
+    def _load_data(self) -> None:
+        run = self.workspace.run
+        if run and Path(run.artifact.path).exists():
+            try:
+                self.raw_data = Path(run.artifact.path).read_bytes()
+            except Exception:
+                self.raw_data = b""
+
     def load_section(self, section_name: str) -> None:
-        """
-        Loads and formats a chunk of the section as hex dump.
-        """
-        sections = self.mapper.get_sections()
-        if section_name not in sections:
-            self.update(f"Section {section_name} not found.")
+        """Render hex dump for a given section."""
+        run = self.workspace.run
+        if not run:
+            self.update("No active analysis run.")
             return
-            
-        vaddr, size = sections[section_name]
-        
-        display_size = min(size, 4096)
-        raw_data = self.mapper.read_memory(vaddr, display_size)
-        
+
+        target_sec = None
+        for sec in run.sections:
+            if sec.name == section_name:
+                target_sec = sec
+                break
+
+        if not target_sec or target_sec.file_offset is None:
+            self.update(f"Section {section_name} has no mapped file offset.")
+            return
+
+        offset = target_sec.file_offset
+        size = min(target_sec.raw_size, 4096)
+        slice_bytes = self.raw_data[offset : offset + size]
+
         lines = []
-        for i in range(0, len(raw_data), 16):
-            chunk = raw_data[i:i+16]
-            addr_str = f"{vaddr + i:08X}"
-            
-            hex_parts = []
-            for b in chunk:
-                hex_parts.append(f"{b:02X}")
-            
+        for i in range(0, len(slice_bytes), 16):
+            chunk = slice_bytes[i : i + 16]
+            addr_str = f"{target_sec.va + i:08X}"
+            hex_parts = [f"{b:02X}" for b in chunk]
             hex_str = " ".join(hex_parts).ljust(48)
-            
-            ascii_str = ""
-            for b in chunk:
-                if 32 <= b <= 126:
-                    ascii_str += chr(b)
-                else:
-                    ascii_str += "."
-                    
+            ascii_str = "".join(chr(b) if 32 <= b <= 126 else "." for b in chunk)
             lines.append(f"{addr_str}  {hex_str}  |{ascii_str}|")
-            
-        header = f"--- {section_name} ({hex(vaddr)} - {hex(vaddr+size)}) showing first {display_size} bytes ---\n\n"
+
+        header = f"--- Section: {section_name} (VA: 0x{target_sec.va:X}, {size:,} bytes) ---\n\n"
         self.update(header + "\n".join(lines))
+
